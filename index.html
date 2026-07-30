@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dallas Community Survey Explorer</title>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<style>
+  :root{
+    --ink:#11181c; --muted:#5b6b73; --line:#e3e8ea; --bg:#f6f4ef;
+    --panel:#fffdf9; --accent:#0b5e6b;
+    --north:#00809b; --south:#c65a1e; --unassigned:#8a959b;
+    --grid:#e7e4dc; --good:#006300; --bad:#b03636;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{
+    background:var(--bg); color:var(--ink);
+    font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 24px 60px}
+  header{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:16px;border-bottom:2px solid var(--ink);padding-bottom:14px}
+  h1{font-size:26px;letter-spacing:-.02em;margin:0;font-weight:800}
+  h1 span{color:var(--accent)}
+  .sub{color:var(--muted);font-size:13px;margin-top:4px;max-width:640px;line-height:1.45}
+  .modebar{display:flex;gap:6px;margin-top:18px;border-bottom:1px solid var(--line)}
+  .modebar button{border:0;background:transparent;border-bottom:3px solid transparent;margin-bottom:-1px;padding:9px 14px;cursor:pointer;font-weight:800;font-size:14px;color:var(--muted);letter-spacing:-.01em;font-family:inherit}
+  .modebar button.on{color:var(--ink);border-bottom-color:var(--accent)}
+  .modebar button:hover:not(.on){color:var(--ink)}
+
+  .ctlrow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}
+  .ctlrow .lbl{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-right:2px}
+  .chip{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 15px;cursor:pointer;font-weight:700;font-size:13px;color:var(--muted);font-family:inherit}
+  .chip.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .chip:hover:not(.on){border-color:var(--accent);color:var(--accent)}
+  .chip.sm{padding:5px 11px;font-size:12px}
+
+  /* district group editor */
+  .grouped{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:10px}
+  .dchip{width:34px;height:28px;border-radius:8px;border:1.5px solid var(--line);background:var(--panel);cursor:pointer;font-weight:800;font-size:12px;color:var(--muted);font-family:inherit;display:inline-flex;align-items:center;justify-content:center}
+  .dchip.S{background:var(--south);border-color:var(--south);color:#fff}
+  .dchip.N{background:var(--north);border-color:var(--north);color:#fff}
+  .gnote{font-size:11.5px;color:var(--muted);line-height:1.5;max-width:760px}
+  .glegend{display:inline-flex;gap:12px;margin-right:8px;font-size:11.5px;color:var(--muted);font-weight:600;align-items:center}
+  .glegend i{width:11px;height:11px;border-radius:3px;display:inline-block;margin-right:4px;vertical-align:-1px}
+
+  /* movers */
+  .mv-head{display:flex;justify-content:space-between;align-items:flex-end;flex-wrap:wrap;gap:12px;margin-top:22px}
+  .mv-head h2{font-size:19px;margin:0;font-weight:800;letter-spacing:-.01em}
+  .mv-head .hsub{font-size:12.5px;color:var(--muted);margin-top:3px;max-width:680px;line-height:1.5}
+  .searchbox{border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 15px;font-size:13px;font-family:inherit;color:var(--ink);width:220px}
+  .searchbox:focus{outline:none;border-color:var(--accent)}
+  .mv-rows{margin-top:14px}
+  .mv-row{display:grid;grid-template-columns:minmax(0,1fr) 100px 190px;gap:14px;align-items:center;padding:8px 6px;border-bottom:1px solid var(--line);cursor:pointer;border-radius:8px}
+  .mv-row:hover{background:var(--panel)}
+  .mv-row .q{min-width:0}
+  .mv-row .q .t{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mv-row .q .c{font-size:11px;color:var(--muted);margin-top:1px}
+  .mv-row svg{display:block}
+  .mv-val{text-align:right;font-variant-numeric:tabular-nums}
+  .mv-val .now{font-weight:800;font-size:15px}
+  .mv-val .was{font-size:11.5px;color:var(--muted)}
+  .delta{display:inline-block;font-weight:800;font-size:12.5px;padding:2px 8px;border-radius:999px;margin-left:6px}
+  .delta.down{color:var(--bad);background:rgba(176,54,54,.09)}
+  .delta.up{color:var(--good);background:rgba(0,99,0,.08)}
+  .delta.flat{color:var(--muted);background:rgba(91,107,115,.1)}
+  .mv-more{margin:14px auto 0;display:block;border:1.5px solid var(--line);background:var(--panel);border-radius:999px;padding:8px 22px;font-weight:700;font-size:13px;color:var(--accent);cursor:pointer;font-family:inherit}
+  .mv-more:hover{border-color:var(--accent)}
+  .mv-gapbar{display:flex;align-items:center;gap:6px;justify-content:flex-end}
+  .mv-gapbar .gb{height:8px;border-radius:4px}
+
+  /* explore */
+  .ex-pick{position:relative;flex:1 1 340px;max-width:560px}
+  .ex-pick input{width:100%;border:1.5px solid var(--line);background:var(--panel);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:600;font-family:inherit;color:var(--ink)}
+  .ex-pick input:focus{outline:none;border-color:var(--accent)}
+  .ex-drop{position:absolute;top:calc(100% + 6px);left:0;right:0;max-height:420px;overflow-y:auto;background:var(--panel);border:1px solid var(--line);border-radius:12px;box-shadow:0 14px 40px rgba(0,0,0,.13);z-index:30;display:none}
+  .ex-drop.open{display:block}
+  .ex-drop .cat{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:800;padding:10px 14px 4px}
+  .ex-drop .opt{padding:7px 14px;font-size:13px;font-weight:600;cursor:pointer;display:flex;justify-content:space-between;gap:10px}
+  .ex-drop .opt:hover,.ex-drop .opt.hl{background:var(--bg)}
+  .ex-drop .opt .yrs{color:var(--muted);font-size:11px;flex:none;font-weight:600}
+  .navbtn{border:1.5px solid var(--line);background:var(--panel);border-radius:10px;width:36px;height:38px;cursor:pointer;font-size:15px;color:var(--muted);font-family:inherit}
+  .navbtn:hover{border-color:var(--accent);color:var(--accent)}
+
+  .qhead{margin-top:22px}
+  .qhead .cat{font-size:11px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+  .qhead h2{font-size:21px;margin:2px 0 0;font-weight:800;letter-spacing:-.01em;line-height:1.25}
+  .qhead .metric{font-size:13px;color:var(--muted);margin-top:4px;font-weight:600}
+  .qnotes{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+  .qnote{font-size:11.5px;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:8px;padding:4px 10px;line-height:1.4}
+
+  .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-top:16px}
+  .tile{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+  .tile h3{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin:0 0 4px;font-weight:800}
+  .tile .big{font-size:26px;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+  .tile .small{font-size:11.5px;color:var(--muted);margin-top:3px;line-height:1.4}
+  .tile .big .delta{font-size:13px;vertical-align:4px}
+
+  .chartcard{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px 18px 10px;margin-top:14px}
+  .chartcard svg{max-width:100%;height:auto;font-family:inherit;display:block}
+  .cc-top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px}
+  .cc-legend{display:flex;gap:16px;flex-wrap:wrap;font-size:12px;color:var(--muted);font-weight:600}
+  .cc-legend span{display:inline-flex;align-items:center;gap:6px}
+  .cc-legend i{width:16px;height:0;border-top:3px solid;border-radius:2px;display:inline-block}
+  .cc-legend i.dash{border-top-style:dashed}
+
+  .disttab{margin-top:18px;font-size:12px}
+  .disttab summary{cursor:pointer;font-weight:700;color:var(--accent)}
+  .disttab table{border-collapse:collapse;margin-top:10px;width:100%}
+  .disttab th,.disttab td{text-align:right;padding:4px 8px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums;white-space:nowrap}
+  .disttab th:first-child,.disttab td:first-child{text-align:left}
+  .disttab th{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  .disttab-wrap{overflow-x:auto}
+  .disttab .tnote{font-size:11.5px;color:var(--muted);margin-top:8px;line-height:1.5}
+
+  .tooltip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;padding:9px 12px;border-radius:9px;font-size:12.5px;line-height:1.5;opacity:0;transition:opacity .12s;max-width:280px;z-index:50;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+  .tooltip b{font-weight:700}
+  .tooltip .v{color:#7fd4df}
+  .tooltip .rows{margin-top:4px}
+  .tooltip .tr{display:flex;justify-content:space-between;gap:14px}
+  .tooltip .tr i{width:9px;height:9px;border-radius:2px;display:inline-block;margin-right:6px;vertical-align:0}
+
+  footer{margin-top:44px;border-top:1px solid var(--line);padding-top:16px;font-size:11.5px;color:var(--muted);line-height:1.65;max-width:880px}
+  footer b{color:var(--ink)}
+  @media(max-width:640px){
+    .mv-row{grid-template-columns:minmax(0,1fr) 130px}
+    .mv-row .spark{display:none}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Dallas <span>Community Survey</span> Explorer</h1>
+      <div class="sub">How Dallas residents rate their city across seven surveys, 2016&ndash;2026 &mdash; every value exactly as the City published it. View any question citywide, north vs.&nbsp;south, or district by district.</div>
+    </div>
+  </header>
+
+  <div class="modebar" id="modebar">
+    <button data-tab="movers" class="on">Movers</button>
+    <button data-tab="explore">Explore</button>
+  </div>
+
+  <div id="view"></div>
+
+  <footer id="footer"></footer>
+</div>
+<div class="tooltip" id="tooltip"></div>
+
+<script>
+'use strict';
+const YEARS = [2016,2018,2020,2023,2024,2025,2026];
+const NS_DEFAULT = {1:'S',2:'',3:'S',4:'S',5:'S',6:'',7:'S',8:'S',9:'N',10:'N',11:'N',12:'N',13:'N',14:'N'};
+const COL = {N:getCss('--north'), S:getCss('--south'), U:getCss('--unassigned'), city:getCss('--north'), ink:getCss('--ink'), muted:getCss('--muted')};
+function getCss(v){return getComputedStyle(document.documentElement).getPropertyValue(v).trim();}
+
+const state = {
+  tab:'movers', sid:null, geo:'city',
+  groups: loadGroups(),
+  sort:'declines', cat:'all', search:'', moverLimit:40, pinned:null,
+};
+function loadGroups(){
+  try{ const g = JSON.parse(localStorage.getItem('dcs_groups')); if(g && Object.keys(g).length===14) return g; }catch(e){}
+  return {...NS_DEFAULT};
+}
+function saveGroups(){ localStorage.setItem('dcs_groups', JSON.stringify(state.groups)); }
+
+let DATA=null, BYID={};
+
+fetch('survey_series.json').then(r=>{
+  if(!r.ok) throw new Error('data load failed: '+r.status);
+  return r.json();
+}).then(d=>{
+  DATA=d;
+  d.series.forEach(s=>{ BYID[s.id]=s; });
+  readHash();
+  render();
+  renderFooter();
+}).catch(e=>{
+  document.getElementById('view').innerHTML = '<p style="color:var(--bad);font-weight:700;margin-top:30px">Could not load survey_series.json &mdash; '+e.message+'</p>';
+});
+
+/* ---------- helpers ---------- */
+const fmt1 = v => v==null ? '&ndash;' : (Math.round(v*10)/10).toFixed(1).replace(/\.0$/,'');
+function seriesYears(s){ return Object.keys(s.years).map(Number).sort((a,b)=>a-b); }
+function cityPoint(s,y){ const v=s.years[y]; return v ? v.m : null; }
+function groupMean(s,y,g){
+  const v=s.years[y]; if(!v) return null;
+  const vals=[];
+  for(let d=1;d<=14;d++) if(state.groups[d]===g && v.d[d-1]!=null) vals.push(v.d[d-1]);
+  return vals.length ? vals.reduce((a,b)=>a+b,0)/vals.length : null;
+}
+function firstLast(s){
+  const ys=seriesYears(s).filter(y=>cityPoint(s,y)!=null);
+  if(!ys.length) return null;
+  return {y0:ys[0], y1:ys[ys.length-1], v0:cityPoint(s,ys[0]), v1:cityPoint(s,ys[ys.length-1])};
+}
+function vibeDelta(s){
+  const fl=firstLast(s); if(!fl || s.higher_better==null) return null;
+  return (fl.v1-fl.v0) * (s.higher_better ? 1 : -1);
+}
+function latestGap(s){
+  const ys=seriesYears(s);
+  for(let i=ys.length-1;i>=0;i--){
+    const n=groupMean(s,ys[i],'N'), so=groupMean(s,ys[i],'S');
+    if(n!=null && so!=null) return {y:ys[i], n, s:so, gap:so-n};
+  }
+  return null;
+}
+function catName(id){ const c=DATA.categories.find(c=>c.id===id); return c?c.name:id; }
+function deltaChip(d, hb){
+  if(d==null) return '';
+  const bad = hb===false ? d>0 : d<0;
+  const cls = Math.abs(d)<1 ? 'flat' : (bad ? 'down':'up');
+  const arrow = d>0 ? '▲' : (d<0 ? '▼':'');
+  return `<span class="delta ${cls}">${arrow} ${fmt1(Math.abs(d))} pts</span>`;
+}
+function setHash(){
+  const h = state.tab==='explore' && state.sid ? `#/explore/${state.sid}/${state.geo}` : `#/${state.tab}`;
+  history.replaceState(null,'',h);
+}
+function readHash(){
+  const m = location.hash.match(/^#\/explore\/([^/]+)(?:\/(\w+))?/);
+  if(m && BYID[m[1]]){ state.tab='explore'; state.sid=m[1]; if(['city','ns','districts'].includes(m[2])) state.geo=m[2]; }
+  else if(location.hash.includes('explore')) state.tab='explore';
+  if(state.tab==='explore' && !state.sid) state.sid = defaultSid();
+}
+function defaultSid(){
+  const s = DATA.series.find(s=>s.item==='Access to affordable, quality housing');
+  return s ? s.id : DATA.series[0].id;
+}
+
+/* ---------- shell ---------- */
+window.addEventListener('hashchange',()=>{ if(DATA){ readHash(); render(); } });
+document.getElementById('modebar').addEventListener('click',e=>{
+  const b=e.target.closest('button'); if(!b) return;
+  state.tab=b.dataset.tab;
+  if(state.tab==='explore' && !state.sid) state.sid=defaultSid();
+  setHash(); render();
+});
+function render(){
+  document.querySelectorAll('#modebar button').forEach(b=>b.classList.toggle('on',b.dataset.tab===state.tab));
+  if(state.tab==='movers') renderMovers(); else renderExplore();
+}
+
+/* ---------- district group editor (shared) ---------- */
+function groupEditor(){
+  const chips = Array.from({length:14},(_,i)=>{
+    const d=i+1, g=state.groups[d];
+    return `<button class="dchip ${g||''}" data-d="${d}" title="District ${d}: ${g==='S'?'South':g==='N'?'North':'unassigned'} (click to change)">${d}</button>`;
+  }).join('');
+  return `<div class="grouped" id="groupEd">
+    <span class="glegend"><span><i style="background:var(--south)"></i>South</span><span><i style="background:var(--north)"></i>North</span><span><i style="background:var(--panel);border:1.5px solid var(--line)"></i>not counted</span></span>
+    ${chips}
+    <span class="gnote">Council districts grouped for the north/south view. Defaults: South&nbsp;= 1,&nbsp;3,&nbsp;4,&nbsp;5,&nbsp;7,&nbsp;8; North&nbsp;= 9&ndash;14; districts 2 and 6 straddle the divide and start unassigned &mdash; click any district to reassign. Group lines are unweighted means of member districts.</span>
+  </div>`;
+}
+function bindGroupEditor(){
+  const ed=document.getElementById('groupEd'); if(!ed) return;
+  ed.addEventListener('click',e=>{
+    const b=e.target.closest('.dchip'); if(!b) return;
+    const d=b.dataset.d, cur=state.groups[d];
+    state.groups[d] = cur==='S' ? 'N' : cur==='N' ? '' : 'S';
+    saveGroups(); render();
+  });
+}
+
+/* ---------- movers ---------- */
+const SORTS = [
+  {id:'declines', label:'Worst declines', hsub:'Questions where the share answering positively has fallen most since the question was first asked (problem questions count a rising problem share as a decline).'},
+  {id:'gap', label:'Largest north–south gap', hsub:'Questions where the average of the southern districts differs most from the average of the northern districts. Ranked on the 2025 or 2026 survey; questions no longer asked are excluded here but remain searchable in Explore.'},
+  {id:'improve', label:'Biggest improvements', hsub:'Questions where the positive share has risen most since first asked.'},
+  {id:'lowest', label:'Lowest today', hsub:'Questions with the lowest positive share in the most recent survey that asked them.'},
+];
+function renderMovers(){
+  const sortMeta = SORTS.find(s=>s.id===state.sort);
+  const catChips = ['all',...DATA.categories.map(c=>c.id)].map(c=>
+    `<button class="chip sm ${state.cat===c?'on':''}" data-cat="${c}">${c==='all'?'All topics':catName(c)}</button>`).join('');
+  document.getElementById('view').innerHTML = `
+    <div class="ctlrow"><span class="lbl">Rank by</span>
+      ${SORTS.map(s=>`<button class="chip ${state.sort===s.id?'on':''}" data-sort="${s.id}">${s.label}</button>`).join('')}
+      <input class="searchbox" id="mvSearch" placeholder="Search questions&hellip;" value="${state.search.replace(/"/g,'&quot;')}">
+    </div>
+    <div class="ctlrow" style="margin-top:10px">${catChips}</div>
+    ${state.sort==='gap' ? groupEditor() : ''}
+    <div class="mv-head">
+      <div><h2>${sortMeta.label}</h2><div class="hsub">${sortMeta.hsub}</div></div>
+    </div>
+    <div class="mv-rows" id="mvRows"></div>`;
+  document.getElementById('view').querySelectorAll('[data-sort]').forEach(b=>b.onclick=()=>{state.sort=b.dataset.sort;state.moverLimit=40;render();});
+  document.getElementById('view').querySelectorAll('[data-cat]').forEach(b=>b.onclick=()=>{state.cat=b.dataset.cat;state.moverLimit=40;render();});
+  const si=document.getElementById('mvSearch');
+  si.oninput=()=>{state.search=si.value;renderMoverRows();};
+  bindGroupEditor();
+  renderMoverRows();
+}
+function moverList(){
+  let list = DATA.series.filter(s=>state.cat==='all'||s.category===state.cat);
+  if(state.search.trim()){
+    const q=state.search.toLowerCase();
+    list=list.filter(s=>s.item.toLowerCase().includes(q));
+  }
+  if(state.sort==='declines'||state.sort==='improve'){
+    list=list.filter(s=>s.n_years>=3 && vibeDelta(s)!=null)
+             .sort((a,b)=> state.sort==='declines' ? vibeDelta(a)-vibeDelta(b) : vibeDelta(b)-vibeDelta(a));
+  }else if(state.sort==='gap'){
+    list=list.map(s=>({s,g:latestGap(s)})).filter(x=>x.g && x.g.y>=2025)
+             .sort((a,b)=>Math.abs(b.g.gap)-Math.abs(a.g.gap)).map(x=>x.s);
+  }else{
+    list=list.filter(s=>s.higher_better===true)
+             .sort((a,b)=>{const fa=firstLast(a),fb=firstLast(b);return fa.v1-fb.v1;});
+  }
+  return list;
+}
+function renderMoverRows(){
+  const list=moverList();
+  const rows=list.slice(0,state.moverLimit).map(s=>{
+    const fl=firstLast(s);
+    let right='';
+    if(state.sort==='gap'){
+      const g=latestGap(s);
+      const w=Math.min(90,Math.abs(g.gap)*3);
+      right=`<div class="mv-val"><div class="mv-gapbar" title="South ${fmt1(g.s)}% vs North ${fmt1(g.n)}% (${g.y})">
+        <span class="was">S ${fmt1(g.s)} &middot; N ${fmt1(g.n)}</span>
+        <span class="gb" style="width:${w}px;background:${g.gap>0?'var(--south)':'var(--north)'}"></span>
+        <span class="now">${fmt1(Math.abs(g.gap))}</span></div>
+        <div class="was">${g.gap>0?'South':'North'} higher &middot; ${g.y}</div></div>`;
+    }else{
+      const d=fl.v1-fl.v0;
+      right=`<div class="mv-val"><span class="was">${fmt1(fl.v0)} (${fl.y0}) &rarr;</span>
+        <span class="now">${fmt1(fl.v1)}%</span>${s.n_years>1?deltaChip(d,s.higher_better):''}
+        <div class="was">${s.metric_label}</div></div>`;
+    }
+    return `<div class="mv-row" data-sid="${s.id}">
+      <div class="q"><div class="t">${s.item}</div><div class="c">${catName(s.category)} &middot; ${s.n_years} survey${s.n_years>1?'s':''}</div></div>
+      <div class="spark">${sparkline(s)}</div>
+      ${right}
+    </div>`;
+  }).join('');
+  const more = list.length>state.moverLimit ? `<button class="mv-more" id="mvMore">Show all ${list.length}</button>` : '';
+  document.getElementById('mvRows').innerHTML = (rows || '<p style="color:var(--muted);margin-top:20px">No questions match.</p>') + more;
+  document.querySelectorAll('.mv-row').forEach(r=>r.onclick=()=>{
+    state.tab='explore'; state.sid=r.dataset.sid;
+    if(state.sort==='gap') state.geo='ns';
+    setHash(); render(); window.scrollTo({top:0});
+  });
+  const mb=document.getElementById('mvMore');
+  if(mb) mb.onclick=()=>{state.moverLimit=1e9;renderMoverRows();};
+}
+function sparkline(s){
+  const W=100,H=30,P=3;
+  const ys=seriesYears(s).filter(y=>cityPoint(s,y)!=null);
+  if(ys.length<2) return `<svg width="${W}" height="${H}"><circle cx="${W/2}" cy="${H/2}" r="2.5" fill="${COL.city}"/></svg>`;
+  const x=d3.scaleLinear().domain([YEARS[0],YEARS[YEARS.length-1]]).range([P,W-P]);
+  const ext=d3.extent(ys.map(y=>cityPoint(s,y)));
+  const y=d3.scaleLinear().domain([ext[0]-2,ext[1]+2]).range([H-P,P]);
+  const line=d3.line().x(d=>x(d)).y(d=>y(cityPoint(s,d)));
+  const last=ys[ys.length-1];
+  return `<svg width="${W}" height="${H}" aria-hidden="true">
+    <path d="${line(ys)}" fill="none" stroke="${COL.city}" stroke-width="1.6"/>
+    <circle cx="${x(last)}" cy="${y(cityPoint(s,last))}" r="2.4" fill="${COL.city}"/></svg>`;
+}
+
+/* ---------- explore ---------- */
+function renderExplore(){
+  const s=BYID[state.sid] || BYID[defaultSid()];
+  state.sid=s.id;
+  const fl=firstLast(s), gap=latestGap(s), d=fl&&s.n_years>1?fl.v1-fl.v0:null;
+  const ys=seriesYears(s);
+  const latest=s.years[Math.max(...ys)];
+  const notes=[];
+  if(s.wording_note) notes.push(s.wording_note);
+  const auYears=ys.filter(y=>s.years[y].among_users);
+  if(auYears.length) notes.push(`Rated by residents who used the service${auYears.length<ys.length?' in '+auYears.join(', '):''}`);
+  if(s.n_years===1) notes.push(`Asked only in the ${ys[0]} survey`);
+
+  document.getElementById('view').innerHTML = `
+    <div class="ctlrow">
+      <div class="ex-pick" id="exPick">
+        <input id="exInput" placeholder="Search ${DATA.series.length} questions&hellip;" autocomplete="off">
+        <div class="ex-drop" id="exDrop"></div>
+      </div>
+      <button class="navbtn" id="exPrev" title="Previous question">&larr;</button>
+      <button class="navbtn" id="exNext" title="Next question">&rarr;</button>
+      <span style="flex:1"></span>
+      <span class="lbl">Geography</span>
+      <button class="chip ${state.geo==='city'?'on':''}" data-geo="city">Citywide</button>
+      <button class="chip ${state.geo==='ns'?'on':''}" data-geo="ns">North vs South</button>
+      <button class="chip ${state.geo==='districts'?'on':''}" data-geo="districts">All 14 districts</button>
+    </div>
+    ${state.geo!=='city' ? groupEditor() : ''}
+    <div class="qhead">
+      <div class="cat">${catName(s.category)}</div>
+      <h2>${s.item}</h2>
+      <div class="metric">${s.metric_label} &middot; ${s.scale==='problem'?'higher means residents see a bigger problem':s.higher_better?'higher is better':'neutral measure'}</div>
+      ${notes.length?`<div class="qnotes">${notes.map(n=>`<span class="qnote">${n}</span>`).join('')}</div>`:''}
+    </div>
+    <div class="tiles">
+      <div class="tile"><h3>Latest citywide</h3><div class="big">${fmt1(fl&&fl.v1)}%</div><div class="small">${fl?fl.y1:''} survey &middot; n=${latest.n?latest.n.toLocaleString():'?'}</div></div>
+      ${d!=null?`<div class="tile"><h3>Since ${fl.y0}</h3><div class="big">${d>0?'+':''}${fmt1(d)} <span style="font-size:14px">pts</span> ${deltaChip(d,s.higher_better)}</div><div class="small">${fmt1(fl.v0)}% &rarr; ${fmt1(fl.v1)}%</div></div>`:''}
+      ${gap?`<div class="tile"><h3>North&ndash;south gap</h3><div class="big">${fmt1(Math.abs(gap.gap))} <span style="font-size:14px">pts</span></div><div class="small">${gap.gap>0?'South':'North'} districts higher (${fmt1(gap.s)} vs ${fmt1(gap.n)}, ${gap.y})</div></div>`:''}
+      <div class="tile"><h3>Asked in</h3><div class="big">${s.n_years}<span style="font-size:14px"> of 7</span></div><div class="small">${ys.join(', ')} surveys</div></div>
+    </div>
+    <div class="chartcard">
+      <div class="cc-top"><div class="cc-legend" id="ccLegend"></div></div>
+      <div id="chart"></div>
+    </div>
+    <details class="disttab" id="distDetails">
+      <summary>Full response breakdown by year</summary>
+      <div class="disttab-wrap" id="distTable"></div>
+    </details>`;
+
+  document.querySelectorAll('[data-geo]').forEach(b=>b.onclick=()=>{state.geo=b.dataset.geo;setHash();render();});
+  bindGroupEditor();
+  bindPicker(s);
+  drawChart(s);
+  renderDistTable(s);
+  const nav=dir=>{
+    const idx=DATA.series.indexOf(s);
+    const nxt=DATA.series[(idx+dir+DATA.series.length)%DATA.series.length];
+    state.sid=nxt.id; setHash(); render();
+  };
+  document.getElementById('exPrev').onclick=()=>nav(-1);
+  document.getElementById('exNext').onclick=()=>nav(1);
+}
+
+function bindPicker(cur){
+  const input=document.getElementById('exInput'), drop=document.getElementById('exDrop');
+  input.value='';
+  input.placeholder=cur.item;
+  function open(){ renderDrop(); drop.classList.add('open'); }
+  function close(){ drop.classList.remove('open'); }
+  function renderDrop(){
+    const q=input.value.toLowerCase().trim();
+    let html='';
+    DATA.categories.forEach(c=>{
+      const items=DATA.series.filter(s=>s.category===c.id && (!q||s.item.toLowerCase().includes(q)));
+      if(!items.length) return;
+      html+=`<div class="cat">${c.name}</div>`;
+      html+=items.map(s=>`<div class="opt" data-sid="${s.id}"><span>${s.item}</span><span class="yrs">${s.n_years}yr</span></div>`).join('');
+    });
+    drop.innerHTML=html||'<div class="opt">No matches</div>';
+    drop.querySelectorAll('.opt[data-sid]').forEach(o=>o.onmousedown=e=>{
+      e.preventDefault();
+      state.sid=o.dataset.sid; setHash(); render();
+    });
+  }
+  input.onfocus=open; input.oninput=renderDrop;
+  input.onblur=()=>setTimeout(close,150);
+}
+
+/* ---------- chart ---------- */
+function drawChart(s){
+  const W=1080,H=440,M={t:18,r:118,b:34,l:44};
+  const ys=seriesYears(s);
+  const box=document.getElementById('chart');
+  const tip=document.getElementById('tooltip');
+  const x=d3.scaleLinear().domain([2015.6,2026.4]).range([M.l,W-M.r]);
+
+  // assemble the lines for the current geography
+  let lines=[]; // {key,label,color,width,op,pts:[{y,v}],dash}
+  if(state.geo==='city'){
+    lines=[{key:'city',label:'Citywide',color:COL.city,width:2.5,op:1,
+      pts:ys.map(y=>({y,v:cityPoint(s,y)})).filter(p=>p.v!=null)}];
+  }else if(state.geo==='ns'){
+    const mk=(g,label,color)=>({key:g,label,short:label.split(' ')[0],color,width:2.5,op:1,
+      pts:ys.map(y=>({y,v:groupMean(s,y,g)})).filter(p=>p.v!=null)});
+    lines=[mk('S','South districts',COL.S), mk('N','North districts',COL.N),
+      {key:'city',label:'Citywide',color:COL.muted,width:1.6,op:.9,dash:'5,4',
+       pts:ys.map(y=>({y,v:cityPoint(s,y)})).filter(p=>p.v!=null)}];
+  }else{
+    for(let d=1;d<=14;d++){
+      const g=state.groups[d];
+      lines.push({key:'d'+d,label:'District '+d,dnum:d,
+        color:g==='S'?COL.S:g==='N'?COL.N:COL.U,
+        width:1.6,op:.5,
+        pts:ys.map(y=>({y,v:s.years[y].d[d-1]})).filter(p=>p.v!=null)});
+    }
+  }
+  const allV=lines.flatMap(l=>l.pts.map(p=>p.v));
+  if(!allV.length){ box.innerHTML='<p style="color:var(--muted)">No data for this view.</p>'; return; }
+  const yMax=Math.min(100,Math.ceil((d3.max(allV)+6)/10)*10);
+  const y=d3.scaleLinear().domain([0,yMax]).range([H-M.b,M.t]);
+
+  const svg=d3.create('svg').attr('viewBox',`0 0 ${W} ${H}`).attr('role','img')
+    .attr('aria-label',`${s.item} — ${s.metric_label} by year`);
+  // grid + axes
+  const gy=svg.append('g');
+  y.ticks(5).forEach(t=>{
+    gy.append('line').attr('x1',M.l).attr('x2',W-M.r).attr('y1',y(t)).attr('y2',y(t))
+      .attr('stroke',t===0?'#c9cfd2':getCss('--grid')).attr('stroke-width',1);
+    gy.append('text').attr('x',M.l-8).attr('y',y(t)).attr('dy','.32em').attr('text-anchor','end')
+      .attr('font-size',11).attr('fill',COL.muted).text(t+'%');
+  });
+  YEARS.forEach(t=>{
+    svg.append('text').attr('x',x(t)).attr('y',H-M.b+20).attr('text-anchor','middle')
+      .attr('font-size',11.5).attr('fill',ys.includes(t)?COL.muted:'#c3cbcf').attr('font-weight',600).text(t);
+  });
+
+  const lineGen=d3.line().x(p=>x(p.y)).y(p=>y(p.v));
+  const gL=svg.append('g');
+  lines.forEach(l=>{
+    l.path=gL.append('path').attr('d',lineGen(l.pts)).attr('fill','none')
+      .attr('stroke',l.color).attr('stroke-width',l.width).attr('stroke-opacity',l.op)
+      .attr('stroke-linecap','round');
+    if(l.dash) l.path.attr('stroke-dasharray',l.dash);
+    l.dots=gL.append('g');
+    l.pts.forEach(p=>{
+      l.dots.append('circle').attr('cx',x(p.y)).attr('cy',y(p.v)).attr('r',state.geo==='districts'?2.4:3.4)
+        .attr('fill',l.color).attr('fill-opacity',l.op)
+        .attr('stroke','var(--panel)').attr('stroke-width',1.5);
+    });
+    // direct end labels (not for the 14-district tangle — hover handles identity there)
+    if(state.geo!=='districts' && l.pts.length){
+      const last=l.pts[l.pts.length-1];
+      l.endlab=svg.append('text').attr('x',x(last.y)+10).attr('y',y(last.v)).attr('dy','.32em')
+        .attr('font-size',12).attr('font-weight',700).attr('fill',l.color).text(`${l.short||l.label} ${fmt1(last.v)}%`);
+    }
+  });
+  // de-collide end labels
+  const labs=lines.filter(l=>l.endlab).map(l=>l.endlab);
+  for(let pass=0;pass<8;pass++){
+    for(let i=0;i<labs.length;i++) for(let j=i+1;j<labs.length;j++){
+      const a=+labs[i].attr('y'), b=+labs[j].attr('y');
+      if(Math.abs(a-b)<15){ const mid=(a+b)/2, s1=a<=b?-1:1;
+        labs[i].attr('y',mid+s1*8); labs[j].attr('y',mid-s1*8); }
+    }
+  }
+
+  // crosshair + hover
+  const cross=svg.append('line').attr('y1',M.t).attr('y2',H-M.b)
+    .attr('stroke',COL.muted).attr('stroke-width',1).attr('stroke-dasharray','3,3').attr('opacity',0);
+  const hoverDot=svg.append('circle').attr('r',5).attr('fill','none').attr('stroke-width',2.5).attr('opacity',0);
+  svg.append('rect').attr('x',M.l).attr('y',M.t).attr('width',W-M.l-M.r).attr('height',H-M.t-M.b)
+    .attr('fill','transparent')
+    .on('mousemove',ev=>{
+      const [mx,my]=d3.pointer(ev);
+      const yr=ys.reduce((a,b)=>Math.abs(x(b)-mx)<Math.abs(x(a)-mx)?b:a,ys[0]);
+      cross.attr('x1',x(yr)).attr('x2',x(yr)).attr('opacity',.6);
+      let html=`<b>${yr}</b> &middot; n=${s.years[yr].n?s.years[yr].n.toLocaleString():'?'}${s.years[yr].among_users?' &middot; users of the service':''}<div class="rows">`;
+      if(state.geo==='districts'){
+        // nearest line vertically
+        let best=null;
+        lines.forEach(l=>{const p=l.pts.find(p=>p.y===yr); if(p&&(best==null||Math.abs(y(p.v)-my)<Math.abs(y(best.p.v)-my))) best={l,p};});
+        lines.forEach(l=>{l.path.attr('stroke-opacity',best&&l===best.l?1:.25).attr('stroke-width',best&&l===best.l?2.6:1.4); l.dots.attr('opacity',best&&l===best.l?1:.3);});
+        if(best){
+          hoverDot.attr('cx',x(best.p.y)).attr('cy',y(best.p.v)).attr('stroke',best.l.color).attr('opacity',1);
+          const g=state.groups[best.l.dnum];
+          html+=`<div class="tr"><span><i style="background:${best.l.color}"></i>${best.l.label}${g?` (${g==='S'?'South':'North'})`:''}</span><span class="v">${fmt1(best.p.v)}%</span></div>`;
+          const cv=cityPoint(s,yr);
+          if(cv!=null) html+=`<div class="tr"><span>Citywide</span><span>${fmt1(cv)}%</span></div>`;
+        }
+      }else{
+        lines.forEach(l=>{
+          const p=l.pts.find(p=>p.y===yr);
+          if(p) html+=`<div class="tr"><span><i style="background:${l.color}"></i>${l.label}</span><span class="v">${fmt1(p.v)}%</span></div>`;
+        });
+        if(state.geo==='city'){
+          const v=s.years[yr];
+          v.resp.forEach((r,i)=>{ if(v.totals[i]!=null) html+=`<div class="tr"><span>${r}</span><span>${fmt1(v.totals[i])}%</span></div>`; });
+        }
+      }
+      html+='</div>';
+      tip.innerHTML=html; tip.style.opacity=1;
+      tip.style.left=Math.min(window.innerWidth-300,ev.clientX+16)+'px';
+      tip.style.top=(ev.clientY+14)+'px';
+    })
+    .on('mouseleave',()=>{
+      tip.style.opacity=0; cross.attr('opacity',0); hoverDot.attr('opacity',0);
+      lines.forEach(l=>{l.path.attr('stroke-opacity',l.op).attr('stroke-width',l.width); l.dots.attr('opacity',1);});
+    });
+
+  box.innerHTML=''; box.appendChild(svg.node());
+
+  // legend
+  const leg=document.getElementById('ccLegend');
+  if(state.geo==='city') leg.innerHTML='';
+  else if(state.geo==='ns') leg.innerHTML=`<span><i style="border-color:${COL.S}"></i>South districts</span><span><i style="border-color:${COL.N}"></i>North districts</span><span><i class="dash" style="border-color:${COL.muted}"></i>Citywide</span>`;
+  else leg.innerHTML=`<span><i style="border-color:${COL.S}"></i>South</span><span><i style="border-color:${COL.N}"></i>North</span><span><i style="border-color:${COL.U}"></i>Not assigned</span><span style="font-weight:500">&mdash; hover a line to identify the district</span>`;
+}
+
+/* ---------- distribution table ---------- */
+function renderDistTable(s){
+  const ys=seriesYears(s);
+  const resp=s.years[Math.max(...ys)].resp;
+  let head=`<tr><th>Response</th>${ys.map(y=>`<th>${y}</th>`).join('')}</tr>`;
+  // response sets can differ across years; union in latest-year order, extras appended
+  const all=[...resp];
+  ys.forEach(y=>s.years[y].resp.forEach(r=>{if(!all.includes(r))all.push(r);}));
+  const rows=all.map(r=>`<tr><td>${r}</td>${ys.map(y=>{
+    const v=s.years[y], i=v.resp.indexOf(r);
+    return `<td>${i<0?'&ndash;':fmt1(v.totals[i])}</td>`;
+  }).join('')}</tr>`).join('');
+  const foot=`<tr><td style="color:var(--muted)">n (households)</td>${ys.map(y=>`<td style="color:var(--muted)">${s.years[y].n?s.years[y].n.toLocaleString():'&ndash;'}</td>`).join('')}</tr>`;
+  document.getElementById('distTable').innerHTML=`<table>${head}${rows}${foot}</table>
+    <div class="tnote">Citywide percentages as published (&ldquo;don&rsquo;t know&rdquo; excluded where the source excludes it). Source table${ys.length>1?'s':''}: ${ys.map(y=>`${y}&nbsp;${s.years[y].tid}`).join(' &middot; ')}</div>`;
+}
+
+/* ---------- footer ---------- */
+function renderFooter(){
+  const m=DATA.meta, p=m.provenance;
+  const nyears=Object.entries(m.n_by_year).map(([y,n])=>`${y}: ${n.toLocaleString()}`).join(' &middot; ');
+  document.getElementById('footer').innerHTML=`
+    <b>Source:</b> City of Dallas Community Survey reports (ETC Institute), council-district crosstabs &mdash; reported at 95% confidence with citywide precision of roughly &plusmn;2 points and at least 150 completed surveys per council district (district values carry wider margins, roughly &plusmn;8 points).
+    Completed households &mdash; ${nyears}.<br>
+    <b>Method:</b> every percentage is exactly as published; nothing is estimated or reallocated. &ldquo;Don&rsquo;t know&rdquo; responses are excluded where the source excludes them. North/south lines are unweighted means of member-district percentages (districts are drawn to near-equal population). Trend lines connect the surveys in which a question was asked; wording changes are flagged on the affected question.<br>
+    <b>Source corrections (labels only, values untouched):</b> ${p.repairs.length} item labels overwritten by a neighboring label in the source extraction were restored from the same battery in years with clean labels; ${p.truncations_linked.length} truncated labels were linked to their full wording; the 2016 problem-severity and pace-of-growth batteries had reversed response labels (restored); ${p.excluded.length} tables whose true label could not be recovered are excluded. The full log ships in <span style="font-family:monospace">survey_series.json &rarr; meta.provenance</span>.<br>
+    Choice-ranking questions (&ldquo;which TWO are most important&hellip;&rdquo;) are not yet included. Sibling of the <a href="https://budget.onemansdallas.com/">Texas City Budget Explorer</a>.`;
+}
+</script>
+</body>
+</html>
