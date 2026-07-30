@@ -97,6 +97,22 @@ TID_LINKS = {
     # item (2020+ "Park & recreation system"), not the Q12 "City parks" battery item
     (2016, "Q8-rate-10"): (2020, "Q8a-10"),
     (2016, "Q8-used-10"): (2020, "Q8-10"),
+    # Same battery position, item renamed by the city (wording notes attached below):
+    # "Services to homeless residents" -> "Services to unhoused residents" (2024)
+    (2020, "Q22-4"): (2024, "Q19-4"),
+    (2023, "Q19-4"): (2024, "Q19-4"),
+    # "Services to low-income people" -> "Services to underserved communities…" (2024)
+    (2016, "Q26-3"): (2024, "Q19-3"),
+    (2018, "Q22-rate-3"): (2024, "Q19-3"),
+    (2020, "Q22-3"): (2024, "Q19-3"),
+    (2023, "Q19-3"): (2024, "Q19-3"),
+    # "Quality of disaster response programs (CERT)" -> "…volunteer disaster…" (2024)
+    (2020, "Q10-11"): (2024, "Q9-11"),
+    (2023, "Q9-11"): (2024, "Q9-11"),
+    # "/Service request process…" ratings -> "311/service request process" (2025 label)
+    (2020, "Q8a-20"): (2025, "Q8-20__performance_among_users"),
+    (2023, "Q7a-20"): (2025, "Q8-20__performance_among_users"),
+    (2024, "Q7a-20"): (2025, "Q8-20__performance_among_users"),
 }
 
 # Label overwritten in source and no clean year still carries the item.
@@ -129,14 +145,9 @@ ALIASES = {
     "outdoor swimming facilities": ("swimming facilities", None),
     "outdoor swimming facilitie": ("swimming facilities", None),
     "walking trails dallas": ("walking trails city", None),
-    "services low income people": ("services underserved communities including populations who face barriers such as language culture or disability",
-                                   "Worded “Services to low-income people” through 2023"),
-    "services homeless residents": ("services unhoused residents",
-                                    "Worded “Services to homeless residents” through 2023"),
     "parks recreation system": ("park recreation system", None),
     "parks recreation syste": ("park recreation system", None),
-    "service request process": ("311 service request process",
-                                "Printed as “/Service request process…” 2020-2024"),
+    "service request process": ("311 service request process", None),
     "maintenance streets your": ("maintenance repair streets your neighborhood",
                                  "2016 wording (truncated in source): “Maintenance of streets in your…”"),
     "i receive good value ci": ("i receive good value property taxes fees i pay city government services",
@@ -153,8 +164,6 @@ ALIASES = {
     "was this crime reported po": ("were these crimes reported po",
                                    "Wording varies slightly by year; see each year's printed item"),
     "was this crime these crimes reporte": ("were these crimes reported po", None),
-    "city 3 1 1 customer": ("311 service request process",
-                            "2016 asked as “Use of the City's 3-1-1 Customer Service Center”"),
     "response time fire me": ("response time fire department medical emergencies",
                               "Worded “Response time of fire to medical emergencies” 2020-2024"),
     "response time fire st": ("response time fire department structure fires",
@@ -166,6 +175,60 @@ ALIASES = {
 DISPLAY_OVERRIDES = {
     "overall": "Overall — customer service contact",
     "were these crimes reported po": "Was this crime reported to the police?",
+}
+
+# Truncated labels (Excel column headers in the source raw-data exports) completed
+# from the City's published survey reports. Keyed by resolved norm key; applied only
+# when the chosen display still carries an ellipsis. Each entry cites its source.
+# Report files: /home/ubuntu/dallas-surveys/dl_{2014,2016,2018,2023full,2024}.pdf
+# (2018 & 2023 = full ETC "Report of Results"; 2014 = crosstab appendix of the same
+# DirectionFinder instrument the 2016 survey used; 2024 = current report).
+R18 = "wording from the 2018 Report of Results"
+R23 = "wording from the 2023 Report of Results"
+R24 = "wording from the 2024 Report of Results"
+R14 = "wording from the 2014 survey questionnaire (same instrument as 2016)"
+COMPLETIONS = {
+    "efforts police fight cri": ("Efforts by police to fight crime in your neighborhood", R18),
+    "efforts police figh": ("Efforts by police to fight crime in your neighborhood", R18),
+    "ease understanding your wat": ("Ease of understanding your water/wastewater bill", R18),
+    "efforts city respond": ("Efforts by the City to respond timely to water/wastewater service issues at your home or business", R18),
+    "pricing water wastewat": ("Pricing for water & wastewater service", R18),
+    "taste smell tap water yo": ("Taste/smell of tap water in your home", R18),
+    "quality city cable televi": ("Quality of City's cable television channel", R18),
+    "wrr 101 1 fm broadcast city": ("WRR 101.1 FM broadcast of City Council meetings", R18),
+    "city social media servic": ("The City's social media services (e.g. Facebook, Twitter)", R18),
+    "level public involvement": ("Level of public involvement in decision making", R18),
+    "quality public schools": ("The quality of public schools in Dallas", R18),
+    "dallas as equitable city": ("Dallas as an equitable City", R23),
+    "overall value you rece": ("The overall value you receive for your City property tax dollars and fees", R24),
+    "public information service": ("Public information services", R18),
+    "response time fire emerg": ("Response time of fire to emergencies", R18),
+    "during past twelve months were y": ("During the past twelve months, were you or anyone in your household the victim of any crime?", R18),
+    "enforcement mowing": ("Enforcement of mowing of weeds & high grass on private property", R18),
+    "enforcement multi famil": ("Enforcement at multi-family building conditions", R18),
+    "walking trails city": ("Walking trails in the city", R18),
+    "swimming facilities": ("Outdoor swimming facilities", R18),
+    "services low income pe": ("Services to low-income people", R23),
+    "city efforts remove abandon": ("City efforts to remove abandoned or inoperative vehicles", R14),
+    "water conservation programs sp": ("Water conservation programs sponsored by the City", R14),
+    "quality city web bas": ("Quality of the City's Web-based Service Request System", R14),
+    "quality service provided b": ("Quality of service provided by agent who handled your call", R14),
+    "city 3 1 1 customer": ("Use of the City's 3-1-1 Customer Service Call Center", R14),
+    "enforcement loose dogs": ("Enforcement of loose dogs and unrestrained pets",
+                               "completed from the same survey's problems-battery wording (“Loose dogs & unrestrained pets”); 2016 label truncated in source"),
+    "enforcement open storage o": ("Enforcement of open storage",
+                                   "full 2016 wording truncated in source; shown as far as printed"),
+    "have you observed watched listen": ("Observed City media content",
+                                         "shown as the source table's own description; 2016 question wording truncated in source"),
+}
+
+# wording-change notes for series merged across a city rename (keyed by final norm key)
+RENAME_NOTES = {
+    "services unhoused residents": "Worded “Services to homeless residents” through 2023",
+    "services underserved communities including populations who face barriers such as low income lower levels education limited english proficiency mental or physical disabilities":
+        "Worded “Services to low-income people” through 2023",
+    "quality volunteer disaster response programs": "Worded “Quality of disaster response programs (Community Emergency Response Team)” 2020-2023",
+    "311 service request process": "Printed as “/Service request process…” in the 2020-2024 sources",
 }
 
 CATEGORY_NAMES = {
@@ -368,13 +431,29 @@ def main():
         dist = [round(sum(v), 1) if all(x is not None for x in v) else None for v in vals_d]
         return tot, dist
 
-    out_series = []
+    out_series, completions_log, leftover_trunc = [], [], []
+    used_completions = set()
     for k, years in sorted(series_map.items(), key=lambda kv: str(kv[0])):
         latest = years[max(years)]
         scale, usage = latest["scale"], latest["usage"]
         cat = categorize(latest["prompt"], scale, usage)
         display = DISPLAY_OVERRIDES.get(latest["nkey"]) \
             or pools[(scale, usage)].get(latest["nkey"], latest["item"])
+        notes = []
+        alias_note = notes_by_series.get((scale, usage, latest["nkey"]))
+        if alias_note: notes.append(alias_note)
+        rename_note = RENAME_NOTES.get(latest["nkey"])
+        if rename_note: notes.append(rename_note)
+        if "…" in display and latest["nkey"] in COMPLETIONS:
+            full, src = COMPLETIONS[latest["nkey"]]
+            completions_log.append({"key": latest["nkey"], "printed": display,
+                                    "completed": full, "source": src})
+            used_completions.add(latest["nkey"])
+            notes.append(src if src.startswith(("completed", "full", "shown"))
+                         else f"Label completed from a truncated source header; {src}")
+            display = full
+        elif "…" in display:
+            leftover_trunc.append(display)
         if usage:
             display = f"Used: {display}"
         sid = re.sub(r"[^a-z0-9]+", "-", latest["nkey"])[:60].strip("-")
@@ -393,7 +472,7 @@ def main():
         out_series.append({
             "id": sid, "item": display, "category": cat, "scale": scale,
             "metric_label": latest["mlabel"], "higher_better": latest["hib"],
-            "wording_note": notes_by_series.get((scale, usage, latest["nkey"])),
+            "wording_note": " · ".join(notes) or None,
             "years": yr_data, "n_years": len(yr_data),
         })
 
@@ -426,6 +505,7 @@ def main():
             "ambiguous_truncations": ambiguous_log,
             "excluded": excluded_log,
             "label_reversals": reversal_log,
+            "label_completions": completions_log,
         },
     }
     OUT.write_text(json.dumps({"meta": meta, "categories": cats, "series": out_series},
@@ -435,7 +515,14 @@ def main():
           f" >=3yr: {sum(1 for s in out_series if s['n_years']>=3)},"
           f" 1yr: {sum(1 for s in out_series if s['n_years']==1)})")
     print(f"repairs: {len(repairs_applied)}  truncations linked: {len(chain_log)}"
-          f"  ambiguous: {len(ambiguous_log)}  excluded: {len(excluded_log)}")
+          f"  ambiguous: {len(ambiguous_log)}  excluded: {len(excluded_log)}"
+          f"  completions: {len(completions_log)}")
+    unused = set(COMPLETIONS) - used_completions
+    if unused: print("WARNING unused COMPLETIONS keys:", sorted(unused))
+    if leftover_trunc: print("WARNING still-truncated displays:", leftover_trunc)
+    missed_renames = [k for k in RENAME_NOTES
+                      if not any(s2[2] == k for s2 in series_map)]
+    if missed_renames: print("WARNING RENAME_NOTES keys matching no series:", missed_renames)
     print("categories:", {c['id']: c['count'] for c in cats})
     print(f"wrote {OUT} ({OUT.stat().st_size/1e6:.2f} MB)")
     print("\n-- 1-year series (check for missed links):")
